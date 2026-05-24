@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  INDIVIDUAL
+  IRA
+  JOINT
+  PAPER
+}
+
+enum WheelStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+}
+
+enum TradeType {
+  SELL_PUT
+  BUY_PUT
+  SELL_CALL
+  BUY_CALL
+  BUY_STOCK
+  SELL_STOCK
+  DIVIDEND
+}
+
+enum OptionType {
+  PUT
+  CALL
+}
+
+enum CloseReason {
+  EXPIRED
+  ASSIGNED
+  CALLED_AWAY
+  BOUGHT_TO_CLOSE
+  ROLLED
+}
+
+enum AlertType {
+  PRICE_ABOVE
+  PRICE_BELOW
+  DTE_THRESHOLD
+  EARNINGS_WARNING
+}
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  PRO_PLUS
+  ADVISOR
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+}
+
+enum BrokerOAuthType {
+  TASTYTRADE
+  SCHWAB
+}
+
+enum BrokerConnectionStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  REVOKED
+}
+
+model User {
+  id                    String              @id @default(uuid())
+  email                 String              @unique
+  passwordHash          String
+  name                  String?
+  settings              Json                @default("{}")
+  subscriptionTier      SubscriptionTier      @default(FREE)
+  subscriptionStatus    SubscriptionStatus  @default(ACTIVE)
+  stripeCustomerId      String?             @unique
+  stripeSubscriptionId  String?             @unique
+  trialEndsAt           DateTime?
+  totpSecret            String?
+  totpEnabled           Boolean             @default(false)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  accounts              Account[]
+  alerts                Alert[]
+  refreshTokens         RefreshToken[]
+  playbooks             Playbook[]
+  brokerConnections     BrokerConnection[]
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Account {
+  id          String      @id @default(uuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  brokerName  String
+  accountType AccountType @default(INDIVIDUAL)
+  currency    String      @default("USD")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  wheels      Wheel[]
+  trades      Trade[]
+
+  @@index([userId])
+}
+
+model Underlying {
+  id           String   @id @default(uuid())
+  ticker       String   @unique
+  companyName  String?
+  sector       String?
+  earningsDate DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  wheels       Wheel[]
+}
+
+model Wheel {
+  id                    String      @id @default(uuid())
+  accountId             String
+  account               Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  underlyingId          String
+  underlying            Underlying  @relation(fields: [underlyingId], references: [id])
+  status                WheelStatus @default(ACTIVE)
+  startDate             DateTime    @default(now())
+  endDate               DateTime?
+  targetCostBasis       Decimal?    @db.Decimal(12, 4)
+  totalPremiumCollected Decimal     @default(0) @db.Decimal(14, 4)
+  sharesAssigned        Int         @default(0)
+  notes                 String?     @db.Text
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  trades                Trade[]
+
+  @@index([accountId])
+  @@index([underlyingId])
+  @@index([status])
+}
+
+model Trade {
+  id              String       @id @default(uuid())
+  wheelId         String
+  wheel           Wheel        @relation(fields: [wheelId], references: [id], onDelete: Cascade)
+  accountId       String
+  account         Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tradeType       TradeType
+  ticker          String
+  optionType      OptionType?
+  strike          Decimal?     @db.Decimal(12, 4)
+  expiry          DateTime?
+  dte             Int?
+  premium         Decimal      @db.Decimal(12, 4)
+  contracts       Int          @default(1)
+  multiplier      Int          @default(100)
+  openDate        DateTime
+  closeDate       DateTime?
+  closeReason     CloseReason?
+  rollToTradeId   String?      @unique
+  rolledFrom      Trade?       @relation("RollChain", fields: [rollToTradeId], references: [id])
+  rolledTo        Trade?       @relation("RollChain")
+  ivAtOpen        Decimal?     @db.Decimal(8, 4)
+  deltaAtOpen     Decimal?     @db.Decimal(8, 4)
+  brokerTradeId   String?
+  notes           String?      @db.Text
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([accountId, brokerTradeId])
+  @@index([wheelId])
+  @@index([accountId])
+  @@index([openDate])
+}
+
+model Alert {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticker      String
+  alertType   AlertType
+  threshold   Decimal   @db.Decimal(14, 4)
+  isActive    Boolean   @default(true)
+  triggeredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Playbook {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  rules     Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model BrokerConnection {
+  id             String                 @id @default(uuid())
+  userId         String
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  broker         BrokerOAuthType
+  status         BrokerConnectionStatus @default(PENDING)
+  accessTokenEnc String?
+  metadata       Json                   @default("{}")
+  lastSyncAt     DateTime?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([userId, broker])
+  @@index([userId])
+}

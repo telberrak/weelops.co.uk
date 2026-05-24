@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --border: 214 32% 88%;
+    --primary: 38 92% 50%;
+    --primary-foreground: 222 47% 11%;
+    --profit: 142 76% 36%;
+    --loss: 350 84% 50%;
+    --muted: 215 16% 47%;
+    --chart-muted: 215 16% 47%;
+    --chart-muted-strong: 215 20% 65%;
+    --chart-csp: 217 91% 55%;
+    --chart-cc: 38 92% 50%;
+    --chart-node-fill: 210 40% 96%;
+    --chart-node-stroke: 214 32% 82%;
+    --chart-tooltip-bg: 0 0% 100%;
+    --chart-tooltip-border: 214 32% 88%;
+  }
+
+  .dark {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 96%;
+    --card: 222 47% 9%;
+    --border: 217 33% 17%;
+    --primary: 43 96% 56%;
+    --primary-foreground: 222 47% 6%;
+    --profit: 142 71% 45%;
+    --loss: 350 89% 60%;
+    --muted: 215 20% 55%;
+    --chart-muted: 215 20% 55%;
+    --chart-muted-strong: 215 20% 35%;
+    --chart-csp: 217 91% 60%;
+    --chart-cc: 43 96% 56%;
+    --chart-node-fill: 222 47% 12%;
+    --chart-node-stroke: 217 33% 25%;
+    --chart-tooltip-bg: 222 47% 9%;
+    --chart-tooltip-border: 217 33% 17%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
